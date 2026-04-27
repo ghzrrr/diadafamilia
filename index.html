@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz App</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --background: #f8fafc;
+            --surface: #ffffff;
+            --text: #1e293b;
+            --border: #e2e8f0;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--background);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            background-color: var(--surface);
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            width: 100%;
+            max-width: 500px;
+        }
+
+        h1, h2 {
+            margin-top: 0;
+            color: var(--primary);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        input[type="text"], select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 4px;
+            font-size: 1rem;
+            cursor: pointer;
+            width: 100%;
+            transition: opacity 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .option-btn {
+            background-color: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--border);
+            text-align: left;
+            margin-bottom: 0.5rem;
+        }
+
+        .option-btn:hover {
+            background-color: var(--border);
+        }
+
+        .ranking-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .ranking-item:last-child {
+            border-bottom: none;
+        }
+
+        .error-msg {
+            color: #ef4444;
+            font-size: 0.875rem;
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="screen-login">
+            <h1>Bem-vindo ao Quiz</h1>
+            <div class="form-group">
+                <label for="userName">Seu Nome</label>
+                <input type="text" id="userName" placeholder="Digite seu nome completo">
+            </div>
+            <div class="form-group">
+                <label for="formSelect">Escolha um Quiz</label>
+                <select id="formSelect">
+                    <option value="">Carregando formulários...</option>
+                </select>
+            </div>
+            <button onclick="appController.startQuiz()">Iniciar Quiz</button>
+            <div id="loginError" class="error-msg hidden">Preencha seu nome e selecione um quiz.</div>
+        </div>
+
+        <div id="screen-quiz" class="hidden">
+            <h2 id="questionIndex">Questão</h2>
+            <p id="questionText"></p>
+            <div id="optionsContainer"></div>
+        </div>
+
+        <div id="screen-result" class="hidden">
+            <h2>Resultado Final</h2>
+            <p>Parabéns, <span id="resultName"></span>!</p>
+            <p>Sua nota foi: <strong id="resultScore"></strong></p>
+            <button onclick="appController.showRanking()">Ver Ranking</button>
+        </div>
+
+        <div id="screen-ranking" class="hidden">
+            <h2>Ranking Geral</h2>
+            <div id="rankingList"></div>
+            <br>
+            <button onclick="appController.resetApp()">Tentar Novamente</button>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000';
+
+        const state = {
+            userName: '',
+            formId: null,
+            questions: [],
+            currentQuestionIndex: 0,
+            answers: [],
+            finalScore: 0
+        };
+
+        const apiService = {
+            async getFormularios() {
+                const response = await fetch(`${API_BASE}/formularios`);
+                return response.json();
+            },
+            
+            async getQuestoes(formId) {
+                const response = await fetch(`${API_BASE}/formularios/${formId}/questoes`);
+                return response.json();
+            },
+
+            async postResultado(payload) {
+                const response = await fetch(`${API_BASE}/resultados`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                return response.json();
+            },
+
+            async getRanking(formId) {
+                const response = await fetch(`${API_BASE}/formularios/${formId}/ranking`);
+                return response.json();
+            }
+        };
+
+        const uiService = {
+            showScreen(screenId) {
+                document.getElementById('screen-login').classList.add('hidden');
+                document.getElementById('screen-quiz').classList.add('hidden');
+                document.getElementById('screen-result').classList.add('hidden');
+                document.getElementById('screen-ranking').classList.add('hidden');
+                document.getElementById(screenId).classList.remove('hidden');
+            },
+
+            renderFormOptions(forms) {
+                const select = document.getElementById('formSelect');
+                select.innerHTML = '<option value="">Selecione...</option>';
+                forms.forEach(form => {
+                    const option = document.createElement('option');
+                    option.value = form.id;
+                    option.textContent = form.titulo;
+                    select.appendChild(option);
+                });
+            },
+
+            renderQuestion(question, index, total) {
+                document.getElementById('questionIndex').textContent = `Questão ${index + 1} de ${total}`;
+                document.getElementById('questionText').textContent = question.enunciado;
+                
+                const container = document.getElementById('optionsContainer');
+                container.innerHTML = '';
+
+                const options = [
+                    { key: 'A', text: question.opcao_a },
+                    { key: 'B', text: question.opcao_b },
+                    { key: 'C', text: question.opcao_c },
+                    { key: 'D', text: question.opcao_d }
+                ];
+
+                options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn';
+                    btn.textContent = `${opt.key}) ${opt.text}`;
+                    btn.onclick = () => appController.answerQuestion(opt.key);
+                    container.appendChild(btn);
+                });
+            },
+
+            renderResult(name, score) {
+                document.getElementById('resultName').textContent = name;
+                document.getElementById('resultScore').textContent = score;
+                this.showScreen('screen-result');
+            },
+
+            renderRanking(rankingData) {
+                const container = document.getElementById('rankingList');
+                container.innerHTML = '';
+                
+                if (rankingData.length === 0) {
+                    container.innerHTML = '<p>Nenhum resultado registrado ainda.</p>';
+                    return;
+                }
+
+                rankingData.forEach((item, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'ranking-item';
+                    div.innerHTML = `<span>${index + 1}º ${item.nome_usuario}</span> <strong>Nota: ${item.nota}</strong>`;
+                    container.appendChild(div);
+                });
+
+                this.showScreen('screen-ranking');
+            }
+        };
+
+        const appController = {
+            async init() {
+                try {
+                    const forms = await apiService.getFormularios();
+                    uiService.renderFormOptions(forms);
+                } catch (error) {
+                    console.error(error);
+                }
+            },
+
+            async startQuiz() {
+                const nameInput = document.getElementById('userName').value.trim();
+                const formSelect = document.getElementById('formSelect').value;
+                const errorMsg = document.getElementById('loginError');
+
+                if (!nameInput || !formSelect) {
+                    errorMsg.classList.remove('hidden');
+                    return;
+                }
+
+                errorMsg.classList.add('hidden');
+                state.userName = nameInput;
+                state.formId = formSelect;
+                state.currentQuestionIndex = 0;
+                state.answers = [];
+
+                try {
+                    state.questions = await apiService.getQuestoes(state.formId);
+                    if (state.questions.length > 0) {
+                        uiService.showScreen('screen-quiz');
+                        this.loadCurrentQuestion();
+                    }
+                } catch (error) {
+                    console.error(error);
+                }
+            },
+
+            loadCurrentQuestion() {
+                const question = state.questions[state.currentQuestionIndex];
+                uiService.renderQuestion(question, state.currentQuestionIndex, state.questions.length);
+            },
+
+            async answerQuestion(selectedOption) {
+                const currentQ = state.questions[state.currentQuestionIndex];
+                
+                state.answers.push({
+                    questao_id: currentQ.id,
+                    alternativa: selectedOption
+                });
+
+                state.currentQuestionIndex++;
+
+                if (state.currentQuestionIndex < state.questions.length) {
+                    this.loadCurrentQuestion();
+                } else {
+                    await this.finishQuiz();
+                }
+            },
+
+            async finishQuiz() {
+                const payload = {
+                    formulario_id: state.formId,
+                    nome_usuario: state.userName,
+                    respostas: state.answers
+                };
+
+                try {
+                    const result = await apiService.postResultado(payload);
+                    state.finalScore = result.nota;
+                    uiService.renderResult(state.userName, state.finalScore);
+                } catch (error) {
+                    console.error(error);
+                }
+            },
+
+            async showRanking() {
+                try {
+                    const ranking = await apiService.getRanking(state.formId);
+                    uiService.renderRanking(ranking);
+                } catch (error) {
+                    console.error(error);
+                }
+            },
+
+            resetApp() {
+                document.getElementById('userName').value = '';
+                document.getElementById('formSelect').value = '';
+                uiService.showScreen('screen-login');
+            }
+        };
+
+        window.onload = () => appController.init();
+    </script>
+</body>
+</html>

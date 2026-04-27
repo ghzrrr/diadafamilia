@@ -1,0 +1,55 @@
+###
+POST http://localhost:3000/formularios
+Content-Type: application/json
+
+{
+  "titulo": "Quiz de Programação",
+  "questoes": [
+    {
+      "enunciado": "O que significa a sigla SOLID?",
+      "opcao_a": "System of Logic",
+      "opcao_b": "Princípios de Orientação a Objetos",
+      "opcao_c": "Uma linguagem de programação",
+      "opcao_d": "Um banco de dados",
+      "resposta_correta": "B",
+      "peso": 5.0
+    },
+    {
+      "enunciado": "Qual método HTTP é usado para criar recursos?",
+      "opcao_a": "GET",
+      "opcao_b": "POST",
+      "opcao_c": "DELETE",
+      "opcao_d": "PUT",
+      "resposta_correta": "B",
+      "peso": 5.0
+    }
+  ]
+}
+
+###
+GET http://localhost:3000/formularios
+
+###
+GET http://localhost:3000/formularios/1/questoes
+
+###
+POST http://localhost:3000/resultados
+Content-Type: application/json
+
+{
+  "formulario_id": 1,
+  "nome_usuario": "João Silva",
+  "respostas": [
+    {
+      "questao_id": 1,
+      "alternativa": "B"
+    },
+    {
+      "questao_id": 2,
+      "alternativa": "A"
+    }
+  ]
+}
+
+###
+GET http://localhost:3000/formularios/1/ranking
